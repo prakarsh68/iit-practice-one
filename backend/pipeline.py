@@ -108,7 +108,11 @@ def derive_failure_modes(cyc: pd.DataFrame, TH: list[str], mdl: MDL):
                 cat = mdl.catalog(c)
                 if cat:
                     symptoms += [s for s in cat["expected_symptoms"] if s not in symptoms]
-            mode = {"id": f"FM{len(modes) + 1}", "name": " + ".join(parts) + " degradation" if parts else "No degradation",
+            if len(comps) >= len(mdl.raw.get("failure_mode_catalog", [])) >= 1:
+                label = "All components (fan, LPC, HPC, HPT, LPT) degradation"
+            else:
+                label = " + ".join(parts) + " degradation" if parts else "No degradation"
+            mode = {"id": f"FM{len(modes) + 1}", "name": label,
                     "affected_components": comps, "health_parameters": list(params), "units": [],
                     "expected_symptoms": symptoms}
             modes.append(mode)
