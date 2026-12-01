@@ -1,0 +1,1 @@
+{"datasets":[{"id":"DS02","file":"N-CMAPSS_DS02-006.h5","rows":6517190,"units":9,"dev_units":[2,5,10,16,18,20],"test_units":[11,14,15],"failure_modes":["HPT eff degradation","HPT eff + LPT eff & flow degradation"],"default_model":"ens","rmse_cycle":{"gbm":6.563,"cnn":5.694,"ens":5.467},"rmse_sample":{"gbm":8.112,"cnn":5.876,"ens":6.528}}]}

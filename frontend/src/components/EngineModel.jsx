@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const TYPE_COLOR = {
   compressor: '#338ced',
-  turbine: '#e76624',
+  turbine: '#9887ef',
   combustor: '#f2a600',
   duct: '#6b7280',
   nozzle: '#8b8b8b',
@@ -98,6 +98,7 @@ function StageDisks({ g, stages, color, speedRef }) {
 
 export default function EngineModel({
   mdl, values, ranges, componentSeverity, selected, onSelect, showLabels, showVirtual, showStations, speeds,
+  showSensors = true, neutral = false,
 }) {
   const [hover, setHover] = useState(null);
   const lpSpeed = useRef(0);
@@ -107,12 +108,12 @@ export default function EngineModel({
   hpSpeed.current = (speeds?.Nc ?? 0) / 4000;
 
   const sensors = useMemo(
-    () => mdl.signals.filter((s) => s.placement && (showVirtual || s.role !== 'virtual')),
-    [mdl, showVirtual],
+    () => (showSensors ? mdl.signals.filter((s) => s.placement && (showVirtual || s.role !== 'virtual')) : []),
+    [mdl, showVirtual, showSensors],
   );
 
   const colorFor = (c) => {
-    const base = new THREE.Color(TYPE_COLOR[c.type] ?? '#888');
+    const base = new THREE.Color(neutral ? '#8a8f98' : (TYPE_COLOR[c.type] ?? '#888'));
     const sev = componentSeverity?.[c.id] ?? 0;
     return '#' + base.clone().lerp(CRITICAL, sev).getHexString();
   };

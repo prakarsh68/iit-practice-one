@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-DEFAULT_MDL = Path(__file__).resolve().parents[2] / "mdl" / "turbofan_ncmapss_ds02.mdl.yaml"
+DEFAULT_MDL = Path(__file__).resolve().parents[2] / "mdl" / "turbofan_ncmapss.mdl.yaml"
 
 
 @dataclass
@@ -41,6 +41,12 @@ class MDL:
     def symbols(self, role: str) -> list[str]:
         return [s["symbol"] for s in self.signals_by_role(role)]
 
+    def component_of_parameter(self, param: str) -> str:
+        return self.signal(param)["component"]
+
+    def catalog(self, component: str) -> dict | None:
+        return next((c for c in self.raw.get("failure_mode_catalog", []) if c["component"] == component), None)
+
     def signal(self, symbol: str) -> dict:
         for s in self.signals:
             if s["symbol"] == symbol:
@@ -66,11 +72,11 @@ class MDL:
                     errors.append(f"{sym}: unknown station {pl['station']}")
             if s["role"] == "health_parameter" and s.get("component") not in comp_ids:
                 errors.append(f"{sym}: unknown component {s.get('component')}")
-        for fm in self.raw.get("failure_modes", []):
-            if not isinstance(fm, dict) or "id" not in fm:
-                continue
+        for fm in self.raw.get("failure_mode_catalog", []):
+            if fm["component"] not in comp_ids:
+                errors.append(f"catalog: unknown component {fm['component']}")
             for hp in fm["health_parameters"]:
                 if hp not in seen:
-                    errors.append(f"{fm['id']}: unknown health parameter {hp}")
+                    errors.append(f"catalog {fm['component']}: unknown health parameter {hp}")
         if errors:
             raise ValueError("MDL validation failed:\n  " + "\n  ".join(errors))

@@ -4,9 +4,9 @@ A Machine Description Language (MDL), RUL prognostics and a 3D digital twin for 
 NASA **N-CMAPSS** turbofan run-to-failure dataset (Arias Chao et al., 2021).
 
 ```
-mdl/turbofan_ncmapss_ds02.mdl.yaml   <- the machine, described once (single source of truth)
-backend/                             <- Python: HDF5 loader, analysis, baseline + RUL model, JSON export
-frontend/                            <- React + three.js dashboard and digital twin
+mdl/turbofan_ncmapss.mdl.yaml   <- the machine, described once (single source of truth)
+backend/                        <- Python: HDF5 loader, analysis, GBM + CNN RUL models, JSON export
+frontend/                       <- React + three.js dashboard, fleet twin and engine twin
 ```
 
 ## 1. What is in the dataset
@@ -30,23 +30,26 @@ Each HDF5 file has six groups, each split into `_dev` and `_test`:
 | `Y` | RUL | label, in flight cycles |
 | `A` | unit, cycle, Fc, hs | engine id, flight number, flight class (1 = short, 2 = medium, 3 = long), health state (1 = normal, 0 = abnormal degradation) |
 
-The other files (DS01, DS03–DS08) cover the same engine with other failure modes and fleets,
-so the same MDL applies to all of them. Only the `failure_modes` and `dataset` sections change.
+The other files (DS01, DS03–DS08d) simulate the same engine with other fleets and failure modes.
+All 10 files are processed with the same MDL. Each dataset's failure modes are derived from the data:
+the pipeline checks which health parameters degrade in each engine.
 
 ## 2. The MDL
 
-`mdl/turbofan_ncmapss_ds02.mdl.yaml` describes:
+`mdl/turbofan_ncmapss.mdl.yaml` describes:
 
-* **machine**: type, thrust class, operating envelope, dataset split.
+* **machine**: type, thrust class, operating envelope, sampling rate.
+* **datasets**: registry of the 10 N-CMAPSS files.
 * **shafts**: LP spool (fan + LPC + LPT, speed `Nf`) and HP spool (HPC + HPT, speed `Nc`).
 * **stations**: C-MAPSS station numbers 2, 21, 15, 24, 25, 30, 40, 45, 48, 50, 90, with axial positions.
 * **components**: inlet, fan, bypass duct, LPC, HPC, combustor, HPT, LPT, nozzle and casings, each with
   geometry, stages, spool and the health parameters that degrade it.
 * **signals**: all 47 signals with role, units, HDF5 source, and a 3D **placement**
   (component, station, x/r/θ, probe type) for every physical and virtual sensor.
-* **failure_modes**, **flight_classes**, **prognostics** (target, allowed and forbidden inputs, metrics).
+* **failure_mode_catalog**: what degradation of each component (fan, LPC, HPC, HPT, LPT) looks like in the sensors.
+* **flight_classes**, **prognostics** (target, allowed and forbidden inputs, metrics).
 
-The pipeline checks the MDL against the file on load. For DS02 all signals match.
+The pipeline checks the MDL against every file on load.
 
 ## 3. Method and results
 

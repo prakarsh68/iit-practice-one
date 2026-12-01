@@ -3,14 +3,13 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, GizmoHelper, GizmoViewport } from '@react-three/drei';
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import EngineModel from '../components/EngineModel.jsx';
-import { useJSON, rows, fmt, ROLE_LABEL } from '../data.js';
+import { useJSON, rows, fmt, ROLE_LABEL, componentSeverity } from '../data.js';
 import { AXIS, Tip } from '../components/ChartBits.jsx';
 import { Status } from './Prognostics.jsx';
 
-const SEV_SCALE = 0.02; // |theta| at which a component is drawn fully "critical"
 
-export default function Twin({ summary, mdl }) {
-  const [unit, setUnit] = useState(summary.units[0].unit);
+export default function Twin({ summary, mdl, ds, initialUnit }) {
+  const [unit, setUnit] = useState(initialUnit ?? summary.units[0].unit);
   const [which, setWhich] = useState('last');
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -19,8 +18,8 @@ export default function Twin({ summary, mdl }) {
   const [showVirtual, setShowVirtual] = useState(false);
   const [showStations, setShowStations] = useState(false);
 
-  const flight = useJSON(`flights/${unit}_${which}.json`);
-  const unitFile = useJSON(`units/${unit}.json`);
+  const flight = useJSON(`ds/${ds}/flights/${unit}_${which}.json`);
+  const unitFile = useJSON(`ds/${ds}/units/${unit}.json`);
   const cycles = useMemo(() => rows(unitFile.data), [unitFile.data]);
   const n = flight.data ? flight.data.data.alt.length : 0;
 
@@ -42,16 +41,7 @@ export default function Twin({ summary, mdl }) {
 
   const cycleRow = cycles.find((c) => c.cycle === flight.data?.cycle);
 
-  const severity = useMemo(() => {
-    if (!cycleRow) return {};
-    const out = {};
-    mdl.components.forEach((c) => {
-      const hp = c.health_parameters ?? [];
-      const worst = Math.min(0, ...hp.map((p) => cycleRow[p] ?? 0));
-      out[c.id] = Math.min(1, -worst / SEV_SCALE);
-    });
-    return out;
-  }, [cycleRow, mdl]);
+  const severity = useMemo(() => componentSeverity(mdl, summary, cycleRow), [cycleRow, mdl, summary]);
 
   const durationMin = n ? ((n * (flight.data?.stride_s ?? 1)) / 60).toFixed(0) : 0;
 
@@ -124,7 +114,7 @@ export default function Twin({ summary, mdl }) {
               <span style={{ width: 80, height: 8, borderRadius: 4, background: 'linear-gradient(90deg,#1757ac,#fbb315)' }} /> low → high
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              Component tint: type colour → <span className="dot" style={{ background: 'var(--critical)' }} /> degraded (θ ≤ −{SEV_SCALE})
+              Component tint: type colour → <span className="dot" style={{ background: 'var(--critical)' }} /> as degraded as the worst engine in the fleet
             </span>
             <span>Rotors spin in proportion to Nf / Nc while playing.</span>
           </div>
@@ -208,7 +198,7 @@ function Inspector({ selected, mdl, values, summary, cycleRow, flight, t }) {
   const c = mdl.components.find((x) => x.id === selected.id);
   if (!c) return null;
   const sensors = mdl.signals.filter((s) => s.placement?.component === c.id);
-  const fms = mdl.failure_modes.filter((f) => f.affected_components.includes(c.id));
+  const fms = summary.failure_modes.filter((f) => f.affected_components.includes(c.id));
   return (
     <div className="card">
       <h3>{c.name}</h3>

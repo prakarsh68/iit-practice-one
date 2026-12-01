@@ -34,14 +34,26 @@ machine:
     altitude_ft: [0, 40000]
     mach: [0.0, 0.90]
     sea_level_temp_F: [-60, 103]
-  dataset:
-    name: N-CMAPSS DS02
-    file: N-CMAPSS_DS02-006.h5
-    sampling_rate_hz: 1
-    fleet_units: [2, 5, 10, 11, 14, 15, 16, 18, 20]
-    split:
-      development: [2, 5, 10, 16, 18, 20]
-      test: [11, 14, 15]
+  sampling_rate_hz: 1
+
+# -----------------------------------------------------------------------------
+#  Datasets: every N-CMAPSS file simulates this same machine. They differ only
+#  in fleet, flight profiles and which components degrade. The pipeline derives
+#  each dataset's failure modes from the health parameters (theta) in the file.
+# -----------------------------------------------------------------------------
+datasets:
+  source: NASA PCoE Data Repository - Turbofan Engine Degradation Simulation Data Set 2 (N-CMAPSS)
+  files:
+    - { id: DS01,  file: N-CMAPSS_DS01-005.h5 }
+    - { id: DS02,  file: N-CMAPSS_DS02-006.h5 }
+    - { id: DS03,  file: N-CMAPSS_DS03-012.h5 }
+    - { id: DS04,  file: N-CMAPSS_DS04.h5 }
+    - { id: DS05,  file: N-CMAPSS_DS05.h5 }
+    - { id: DS06,  file: N-CMAPSS_DS06.h5 }
+    - { id: DS07,  file: N-CMAPSS_DS07.h5 }
+    - { id: DS08a, file: N-CMAPSS_DS08a-009.h5 }
+    - { id: DS08c, file: N-CMAPSS_DS08c-008.h5 }
+    - { id: DS08d, file: N-CMAPSS_DS08d-010.h5 }
 
 units_of_measure:
   R: degree Rankine (K = R * 5/9)
@@ -255,19 +267,31 @@ flight_phases:
 # -----------------------------------------------------------------------------
 #  Failure modes (DS02)
 # -----------------------------------------------------------------------------
-failure_modes:
-  - id: FM1
-    name: HPT efficiency degradation
-    affected_components: [hpt]
-    health_parameters: [HPT_eff_mod]
-    units: [2, 5, 10]
+# -----------------------------------------------------------------------------
+#  Failure-mode catalogue: what degradation of each component looks like.
+#  A dataset's failure modes are combinations of these, derived from the data.
+# -----------------------------------------------------------------------------
+failure_mode_catalog:
+  - component: fan
+    name: Fan degradation
+    health_parameters: [fan_eff_mod, fan_flow_mod]
+    expected_symptoms: [Nf up at fixed thrust, P21 and P15 down, T24 up, Wf up]
+  - component: lpc
+    name: LPC degradation
+    health_parameters: [LPC_eff_mod, LPC_flow_mod]
+    expected_symptoms: [T24 up, P24 down, SmLPC down, Wf up]
+  - component: hpc
+    name: HPC degradation
+    health_parameters: [HPC_eff_mod, HPC_flow_mod]
+    expected_symptoms: [T30 up, Ps30 down, Nc up, SmHPC down, Wf up]
+  - component: hpt
+    name: HPT degradation
+    health_parameters: [HPT_eff_mod, HPT_flow_mod]
     expected_symptoms: [T48 up, T50 up, Wf up, Nc down at fixed thrust]
-  - id: FM2
-    name: HPT efficiency + LPT efficiency & flow degradation
-    affected_components: [hpt, lpt]
-    health_parameters: [HPT_eff_mod, LPT_eff_mod, LPT_flow_mod]
-    units: [11, 14, 15, 16, 18, 20]
-    expected_symptoms: [T48 up, T50 up, Nf down, P50 shift, Wf up]
+  - component: lpt
+    name: LPT degradation
+    health_parameters: [LPT_eff_mod, LPT_flow_mod]
+    expected_symptoms: [T50 up, Nf down, P50 shift, Wf up]
 
 degradation_model: >
     Initial engine-to-engine variability (~10% of health index) followed by a

@@ -3,13 +3,13 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { useJSON, rows, fmt, ROLE_LABEL } from '../data.js';
 import { AXIS, GRID, Tip, diverging } from '../components/ChartBits.jsx';
 
-export default function Sensors({ summary, mdl }) {
+export default function Sensors({ summary, mdl, ds }) {
   const units = summary.units.map((u) => u.unit);
   const [unit, setUnit] = useState(units[0]);
   const sigs = mdl.signals.filter((s) => summary.signal_stats[s.symbol]);
   const [sym, setSym] = useState('T48');
   const [hover, setHover] = useState(null);
-  const unitFile = useJSON(`units/${unit}.json`);
+  const unitFile = useJSON(`ds/${ds}/units/${unit}.json`);
   const data = useMemo(() => rows(unitFile.data), [unitFile.data]);
   const meta = mdl.signals.find((s) => s.symbol === sym);
   const uinfo = summary.units.find((u) => u.unit === unit);
@@ -126,7 +126,7 @@ export default function Sensors({ summary, mdl }) {
         <div className="scroll">
           <table>
             <thead><tr><th>Sensor</th><th className="num">Baseline R²</th><th className="num">Residual σ</th>
-              {Object.keys(Object.values(summary.sensitivity)[0]).map((p) => <th key={p} className="num">corr. {p}</th>)}</tr></thead>
+              {Object.keys(Object.values(summary.sensitivity)[0] ?? {}).map((p) => <th key={p} className="num">corr. {p}</th>)}</tr></thead>
             <tbody>
               {Object.entries(summary.baseline.per_sensor).map(([s, b]) => (
                 <tr key={s}>

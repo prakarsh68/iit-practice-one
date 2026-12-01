@@ -51,3 +51,24 @@ export const ROLE_LABEL = {
   auxiliary: 'Auxiliary',
   target: 'Target',
 };
+
+/**
+ * 0..1 degradation severity per component for one flight-cycle row.
+ * Each health parameter is scaled by the worst (most negative) value seen in the
+ * dataset, so "1" means "as degraded as the worst engine at end of life".
+ */
+export function componentSeverity(mdl, summary, row) {
+  if (!row) return {};
+  const out = {};
+  mdl.components.forEach((c) => {
+    let sev = 0;
+    (c.health_parameters ?? []).forEach((p) => {
+      const worst = summary.signal_stats[p]?.min ?? 0;
+      if (worst < -1e-6 && row[p] !== undefined) sev = Math.max(sev, Math.min(1, row[p] / worst));
+    });
+    out[c.id] = Math.max(0, sev);
+  });
+  return out;
+}
+
+export const MODEL_LABEL = { gbm: 'GBM (residuals)', cnn: 'CNN (raw 1 Hz)', ens: 'Ensemble' };
