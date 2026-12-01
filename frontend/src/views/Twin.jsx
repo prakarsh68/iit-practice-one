@@ -126,7 +126,7 @@ export default function Twin({ summary, mdl, ds, initialUnit }) {
             <tbody>
               {mdl.signals.filter((s) => s.placement && (showVirtual || s.role !== 'virtual')).map((s) => (
                 <tr key={s.symbol} onClick={() => setSelected({ kind: 'sensor', id: s.symbol })} style={{ cursor: 'pointer', background: selected?.id === s.symbol ? 'var(--surface-2)' : undefined }}>
-                  <td>{s.symbol}</td><td style={{ color: 'var(--text-secondary)' }}>{s.description}</td>
+                  <td>{s.symbol}</td><td style={{ color: 'var(--text-secondary)', whiteSpace: 'normal' }}>{s.description}</td>
                   <td className="num">{fmt(values[s.symbol])}</td><td>{s.units}</td>
                 </tr>
               ))}

@@ -177,7 +177,7 @@ TABLE([
     ["6. The engine and its sensors", "Every part of the engine and every sensor, in plain words"],
     ["7. Analysing the data", "Statistics, correlations, and the trick that reveals wear"],
     ["8. Predicting remaining life", "The three models (GBM, CNN, Ensemble) and how good they are"],
-    ["9. All datasets", "Running the same engine description on all 10 NASA files"],
+    ["9. All datasets", "Running the same engine description on every NASA file"],
     ["10. The website", "Every page and every React component, and what each is for"],
     ["11. Project files", "What each file in the project does and how they connect"],
     ["12. How to run it", "Step-by-step commands"],
@@ -211,7 +211,7 @@ NUMBERED([
     "its sensors, where they sit in 3D, and how it can fail.",
     "<b>Analysed the data</b>: statistics for every signal, how signals relate to each other, and which sensors reveal wear.",
     "<b>Built three RUL prediction models</b> (GBM, CNN and an Ensemble of the two) and measured how accurate they are on engines they had never seen.",
-    "<b>Ran everything on all 10 NASA dataset files</b> using the same single MDL.",
+    "<b>Ran everything on the NASA dataset files</b> using the same single MDL (9 of 10; NASA's DS08d file is damaged).",
     "<b>Built a website</b> with React: an overview, sensor explorer, RUL page, a 3D <b>engine twin</b> and a 3D <b>fleet twin</b>.",
     "<b>Tested everything</b> in a real browser, fixed the problems we found, and pushed the code to GitHub.",
 ])
@@ -508,10 +508,18 @@ for d in index:
 TABLE(rows, [0.1, 0.1, 0.11, 0.28, 0.135, 0.135, 0.14])
 done = {d["id"] for d in index}
 remaining = [x["id"] for x in mdl["datasets"]["files"] if x["id"] not in done]
+if "DS08d" in remaining:
+    remaining.remove("DS08d")
+    BOX("Why DS08d is missing",
+        "The DS08d file in NASA's official archive is damaged: it is 32 bytes shorter than its own header says, and its internal table of "
+        "contents is broken, so no HDF5 reader can open it (the archive's checksum matches, so the damage is in NASA's original file, not "
+        "in our download). Padding the missing bytes did not help. We therefore report 9 of the 10 datasets.", bg=WARN)
 if remaining:
-    SMALL("Still processing when this PDF was made: " + ", ".join(remaining) + ". They appear in the website's dataset selector once finished "
-          "and pushed (run git pull to get them). Re-run this script to update the table.")
-P("No single model wins everywhere: on some datasets the CNN is best, on others the GBM. The Ensemble is the most consistent, which is why it is the default.")
+    SMALL("Still processing when this PDF was made: " + ", ".join(remaining) + ". Re-run this script to update the table.")
+P("<b>What the table tells us.</b> No single model wins everywhere. The CNN on raw data is strong when one or two components wear "
+  "(e.g. DS02), the GBM on residuals is strongest when every component wears at once (DS08a, DS08c) or on the LPT-only dataset (DS07), "
+  "and the Ensemble is usually best or close to best, which is why the website shows it by default. Typical errors are 4 to 11 flights "
+  "for engines that live 50 to 95 flights.")
 
 # ===========================================================================
 # 10. WEBSITE

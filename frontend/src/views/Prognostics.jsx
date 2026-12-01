@@ -153,10 +153,10 @@ export default function Prognostics({ summary, ds }) {
         <div className="card">
           <h3>RMSE per engine, {MODEL_LABEL[model]}</h3>
           <div className="sub">"cv" = GBM leave-one-unit-out on development engines · "test" = selected model on test engines</div>
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={250}>
             <BarChart data={unitBars} margin={{ top: 8, right: 8, bottom: 4, left: 0 }} barCategoryGap={6}>
               <CartesianGrid {...GRID} />
-              <XAxis dataKey="name" {...AXIS} interval={0} fontSize={10} />
+              <XAxis dataKey="name" {...AXIS} interval={0} fontSize={10} angle={-40} textAnchor="end" height={48} />
               <YAxis {...AXIS} width={32} />
               <Tooltip content={<Tip labelPrefix="" units={{ rmse: 'cycles' }} />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
               <Bar dataKey="rmse" name="RMSE" fill="var(--series-1)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
