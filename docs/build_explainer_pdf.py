@@ -665,6 +665,10 @@ BULLETS([
     "The 3D <b>dimensions are representative</b>, not official, because NASA does not publish the simulated engine's geometry. The order of parts and sensor stations is correct.",
     "There are only a few engines per dataset (6 to 15), so results vary from engine to engine; the 80 % ranges help show this uncertainty.",
     "Predictions early in life are less accurate, because there is little sign of wear yet.",
+    "The 80 % ranges of the CNN and Ensemble are <b>wider than needed</b> (they contain the true value 93 to 100 % of the time). "
+    "They are calibrated on a single held-out engine with a single network, which is weaker than the final model. This errs on the safe side; "
+    "calibrating on more held-out engines would tighten them.",
+    "NASA's DS08d file is damaged and could not be used.",
 ])
 H2("Possible next steps")
 BULLETS([

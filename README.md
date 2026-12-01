@@ -55,23 +55,40 @@ The pipeline checks the MDL against every file on load.
 
 1. **Healthy baseline.** For each of the 14 sensors, a gradient-boosting model `sensor = f(alt, Mach, TRA, T2)`
    is fitted on the first 10 flights of the dev engines (R² ≥ 0.999).
-2. **Residuals.** `(measured − expected) / σ_healthy` per second, averaged per flight and smoothed causally
-   with an exponentially weighted mean. This removes the effect of flight conditions and leaves degradation.
-3. **RUL model.** Gradient boosting on residual signatures, cycle count and cumulative hours. Only
-   physical sensors and flight data are used; health parameters, virtual sensors and `hs` are excluded.
-   The 80 % interval is calibrated with conformal prediction on leave-one-unit-out errors.
+2. **Residuals.** `(measured − expected) / σ_healthy`, averaged per flight and smoothed causally. This removes the
+   effect of flight conditions and leaves degradation.
+3. **RUL models.** Only flight conditions and physical sensors are used; health parameters, virtual sensors and `hs`
+   are never inputs.
+   * **GBM**: gradient boosting on residual signatures + cycle count + cumulative hours.
+   * **CNN**: 1D CNN on raw 10-minute windows (0.1 Hz) of the 18 raw channels. One dev engine is held out to pick
+     the number of epochs; the final model averages 3 seeds. A flight's prediction is the median of its windows.
+   * **Ensemble**: mean of GBM and CNN (default in the dashboard).
+   * 80 % intervals use conformal calibration on held-out engines.
 
-| Metric (unseen test units 11, 14, 15) | Value |
-| --- | --- |
-| RMSE per flight cycle | **6.39 cycles** |
-| RMSE per sample (paper metric) | 7.87 cycles |
-| MAE | 4.38 cycles |
-| NASA score, mean per sample | 2.10 |
-| 80 % interval coverage | 90.6 % |
-| Dev leave-one-unit-out RMSE | 7.91 cycles |
+Test RMSE in flight cycles, on test engines never used for training (per cycle / per 1 Hz sample; bold = best per cycle):
 
-Most informative sensors: **T50 and T48** (exhaust-gas temperatures), then T24, Wf and Nc. These match
-the expected HPT/LPT efficiency-loss symptoms.
+| Dataset | Engines | Failure mode(s) (derived from data) | GBM | CNN | Ensemble |
+| --- | --- | --- | --- | --- | --- |
+| DS01 | 10 | HPT eff degradation | 8.62 / 7.07 | 8.85 / 7.02 | **8.17** / 6.32 |
+| DS02 | 9 | HPT eff degradation / HPT eff + LPT eff & flow degradation | 6.56 / 8.11 | 5.69 / 5.88 | **5.47** / 6.53 |
+| DS03 | 15 | HPT eff + LPT eff & flow degradation | **7.73** / 7.51 | 10.01 / 8.16 | 8.06 / 6.92 |
+| DS04 | 10 | FAN eff & flow degradation | 9.73 / 9.49 | 10.66 / 10.19 | **9.25** / 8.84 |
+| DS05 | 10 | HPC eff & flow degradation | 8.94 / 8.83 | 8.16 / 7.95 | **6.75** / 7.21 |
+| DS06 | 10 | LPC eff & flow + HPC eff & flow degradation | 7.71 / 7.60 | 8.30 / 7.49 | **7.47** / 7.01 |
+| DS07 | 10 | LPT eff & flow degradation | **8.81** / 10.93 | 11.39 / 13.64 | 9.62 / 11.96 |
+| DS08a | 15 | All components (fan, LPC, HPC, HPT, LPT) degradation | **8.51** / 7.27 | 14.82 / 13.25 | 10.82 / 9.55 |
+| DS08c | 10 | All components (fan, LPC, HPC, HPT, LPT) degradation | **4.06** / 4.03 | 7.84 / 7.78 | 5.32 / 5.29 |
+
+DS08d is not included: the file in NASA's archive is truncated (32 bytes shorter than its HDF5 header states, with a
+corrupted symbol table), so no HDF5 reader can open it. The archive's checksum matches, so the damage is in the original file.
+
+Notes:
+* No single model wins everywhere. The CNN is strongest when one or two components wear (DS02), the GBM when all
+  components wear (DS08a, DS08c) or on LPT-only wear (DS07). The ensemble is usually best or close to best.
+* The GBM intervals reach 66–98 % coverage on the test engines. The CNN and ensemble intervals are **conservative**
+  (≈ 93–100 % coverage): they are calibrated on one held-out engine using a single network, which is weaker than the
+  final 3-seed model. A unit-wise k-fold calibration would tighten them.
+* Most informative sensors: the exhaust temperatures **T48 and T50**, then T24, Wf and Nc, matching the expected turbine-wear symptoms.
 
 ## 4. Run it
 
@@ -83,7 +100,13 @@ pip install -r backend/requirements.txt
 cd backend && python pipeline.py --h5 /path/to/N-CMAPSS_DS02-006.h5
 ```
 
-The pipeline writes `frontend/public/data/` (about 5 MB, committed, so the dashboard runs without the 2.4 GB file):
+Add `--no-cnn` to skip the CNN. To process every dataset inside NASA's `data_set.zip`, one at a time:
+
+```bash
+bash backend/run_all.sh /path/to/data_set.zip
+```
+
+The pipeline writes `frontend/public/data/ds/<DSxx>/` and updates `datasets.json`. These results are committed, so the dashboard runs without the raw files:
 
 ```bash
 cd frontend && npm install && npm run dev
@@ -93,9 +116,18 @@ Dataset source: NASA PCoE data repository, "Turbofan Engine Degradation Simulati
 
 ## 5. Dashboard
 
-* **Overview**: machine card from the MDL, failure modes, fleet table.
+The **Dataset** selector in the top bar switches every page between DS01 … DS08c.
+
+* **Overview**: machine card from the MDL, failure modes derived for the dataset, fleet table, and a comparison of all datasets and models.
 * **Sensors & statistics**: per-cycle trend and residual for any signal, statistics for all signals, correlation matrix, baseline quality and sensitivity to degradation.
-* **RUL & health**: predicted vs. true RUL with interval, health index, ground-truth θ, metrics, feature importance.
-* **Digital twin**: three.js engine built from the MDL geometry. All sensors appear at their stations with labels.
+* **RUL & health**: model selector (GBM / CNN / Ensemble), predicted vs. true RUL with interval, health index, ground-truth θ,
+  model comparison table, RMSE per engine, CNN training curve, GBM feature importance.
+* **Fleet twin**: every engine of the dataset in one three.js scene, grey when healthy and red in proportion to true wear.
+  Play through the fleet's life by flight cycle or by fraction of life; a maintenance-priority table ranks engines
+  by predicted RUL, and "Open in engine twin" jumps to the detailed view.
+* **Engine twin**: one engine built from the MDL geometry, with all sensors at their stations and labelled.
   Components are tinted by real degradation, rotors spin with Nf/Nc, and you can play back the first or last
   flight of any engine. Click any part for details.
+
+A plain-language explanation of the whole project is in [`docs/Project_Explained.pdf`](docs/Project_Explained.pdf)
+(rebuild it with `python docs/build_explainer_pdf.py <screenshot_dir>`).
