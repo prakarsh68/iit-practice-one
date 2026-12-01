@@ -1,0 +1,290 @@
+# =============================================================================
+#  Machine Description Language (MDL) - v1.0
+#  Machine : C-MAPSS 90k-lbf class two-spool high-bypass turbofan
+#  Dataset : NASA N-CMAPSS DS02 (Arias Chao, Kulkarni, Goebel, Fink - 2020/21)
+#
+#  This single file describes the machine for every downstream consumer:
+#    * the Python data layer   -> `source` maps each signal to the HDF5 file
+#    * the analytics/RUL layer -> `role`, `limits`, `failure_modes`, `prognostics`
+#    * the 3D digital twin     -> `geometry`, `stations`, sensor `placement`
+#
+#  Coordinate frame (used by the twin):
+#    x : engine axis, metres, 0 = fan face (station 2), +x = downstream
+#    r : radial distance from the axis, metres
+#    theta : circumferential angle, degrees, 0 = top dead centre, clockwise
+#            seen from the rear (aft looking forward)
+#  Geometry is a representative schematic of a ~90,000 lbf class engine
+#  (C-MAPSS does not publish hardware dimensions). Station order and the
+#  component/sensor topology follow the C-MAPSS user guide (Frederick et al. 2007).
+# =============================================================================
+
+mdl_version: "1.0"
+
+machine:
+  id: cmapss-90k-turbofan
+  name: C-MAPSS Commercial Turbofan (90k lbf class)
+  type: two-spool high-bypass turbofan
+  manufacturer_model: NASA C-MAPSS (simulation model)
+  description: >
+    High-fidelity thermodynamic simulation of a large commercial turbofan with
+    a low-pressure spool (fan + LPC/booster + LPT) and a high-pressure spool
+    (HPC + HPT), an annular combustor and separate bypass flow.
+  rated_thrust_lbf: 90000
+  operating_envelope:
+    altitude_ft: [0, 40000]
+    mach: [0.0, 0.90]
+    sea_level_temp_F: [-60, 103]
+  dataset:
+    name: N-CMAPSS DS02
+    file: N-CMAPSS_DS02-006.h5
+    sampling_rate_hz: 1
+    fleet_units: [2, 5, 10, 11, 14, 15, 16, 18, 20]
+    split:
+      development: [2, 5, 10, 16, 18, 20]
+      test: [11, 14, 15]
+
+units_of_measure:
+  R: degree Rankine (K = R * 5/9)
+  psia: pounds per square inch, absolute
+  pps: pounds (mass) per second
+  lbm/s: pounds (mass) per second
+  rpm: revolutions per minute
+  ft: feet
+  "%": percent
+  "-": dimensionless
+
+# -----------------------------------------------------------------------------
+#  Spools (rotating assemblies)
+# -----------------------------------------------------------------------------
+shafts:
+  - id: lp_shaft
+    name: Low-pressure spool
+    connects: [fan, lpc, lpt]
+    speed_signal: Nf
+    geometry: { x_start: -0.20, x_end: 4.10, radius: 0.09 }
+  - id: hp_shaft
+    name: High-pressure spool
+    connects: [hpc, hpt]
+    speed_signal: Nc
+    geometry: { x_start: 1.00, x_end: 2.95, radius: 0.17 }
+
+# -----------------------------------------------------------------------------
+#  Aerothermal stations (C-MAPSS numbering)
+# -----------------------------------------------------------------------------
+stations:
+  - { id: "2",  name: Fan inlet,                x: 0.00, r: 1.00 }
+  - { id: "21", name: Fan outlet (core side),   x: 0.42, r: 0.70 }
+  - { id: "15", name: Bypass duct,              x: 1.40, r: 1.40 }
+  - { id: "24", name: LPC (booster) outlet,     x: 0.95, r: 0.62 }
+  - { id: "25", name: HPC inlet,                x: 1.05, r: 0.55 }
+  - { id: "30", name: HPC outlet,               x: 2.05, r: 0.45 }
+  - { id: "40", name: Combustor (burner) outlet, x: 2.55, r: 0.50 }
+  - { id: "45", name: HPT outlet,               x: 2.88, r: 0.55 }
+  - { id: "48", name: HPT outlet / LPT inlet,   x: 2.95, r: 0.60 }
+  - { id: "50", name: LPT outlet,               x: 4.05, r: 0.80 }
+  - { id: "90", name: Core nozzle exit,         x: 4.80, r: 0.55 }
+
+# -----------------------------------------------------------------------------
+#  Components
+#   geometry: axisymmetric frustum, r_* in metres (inner = hub, outer = tip)
+#   health_parameters: model tuners (theta) that degrade this component
+# -----------------------------------------------------------------------------
+components:
+  - id: inlet
+    name: Inlet / Nacelle lip
+    type: duct
+    stations: { in: "1", out: "2" }
+    geometry: { x_start: -0.80, x_end: 0.00, r_in_start: 0.0, r_out_start: 1.65, r_in_end: 0.0, r_out_end: 1.60 }
+  - id: spinner
+    name: Spinner
+    type: fairing
+    geometry: { x_start: -0.35, x_end: 0.10, r_in_start: 0.0, r_out_start: 0.02, r_in_end: 0.0, r_out_end: 0.45 }
+  - id: fan
+    name: Fan
+    type: compressor
+    spool: lp_shaft
+    stations: { in: "2", out: "21" }
+    geometry: { x_start: 0.05, x_end: 0.40, r_in_start: 0.45, r_out_start: 1.55, r_in_end: 0.50, r_out_end: 1.55, blades: 22 }
+    health_parameters: [fan_eff_mod, fan_flow_mod]
+  - id: bypass_duct
+    name: Bypass duct
+    type: duct
+    stations: { in: "21", out: "15" }
+    geometry: { x_start: 0.45, x_end: 3.00, r_in_start: 1.10, r_out_start: 1.60, r_in_end: 0.95, r_out_end: 1.30 }
+  - id: lpc
+    name: Low-pressure compressor (booster)
+    type: compressor
+    spool: lp_shaft
+    stations: { in: "21", out: "24" }
+    geometry: { x_start: 0.45, x_end: 0.95, r_in_start: 0.45, r_out_start: 0.75, r_in_end: 0.42, r_out_end: 0.65, stages: 3 }
+    health_parameters: [LPC_eff_mod, LPC_flow_mod]
+  - id: hpc
+    name: High-pressure compressor
+    type: compressor
+    spool: hp_shaft
+    stations: { in: "25", out: "30" }
+    geometry: { x_start: 1.05, x_end: 2.05, r_in_start: 0.30, r_out_start: 0.60, r_in_end: 0.38, r_out_end: 0.48, stages: 10 }
+    features: [variable stator vanes (VSV), customer bleed, HPT coolant bleeds W31/W32]
+    health_parameters: [HPC_eff_mod, HPC_flow_mod]
+  - id: combustor
+    name: Annular combustor (burner)
+    type: combustor
+    stations: { in: "30", out: "40" }
+    geometry: { x_start: 2.10, x_end: 2.55, r_in_start: 0.35, r_out_start: 0.58, r_in_end: 0.38, r_out_end: 0.58 }
+  - id: hpt
+    name: High-pressure turbine
+    type: turbine
+    spool: hp_shaft
+    stations: { in: "40", out: "45" }
+    geometry: { x_start: 2.58, x_end: 2.88, r_in_start: 0.40, r_out_start: 0.58, r_in_end: 0.40, r_out_end: 0.62, stages: 2 }
+    health_parameters: [HPT_eff_mod, HPT_flow_mod]
+  - id: lpt
+    name: Low-pressure turbine
+    type: turbine
+    spool: lp_shaft
+    stations: { in: "48", out: "50" }
+    geometry: { x_start: 2.95, x_end: 4.05, r_in_start: 0.42, r_out_start: 0.65, r_in_end: 0.45, r_out_end: 0.95, stages: 6 }
+    health_parameters: [LPT_eff_mod, LPT_flow_mod]
+  - id: core_nozzle
+    name: Core exhaust nozzle
+    type: nozzle
+    stations: { in: "50", out: "90" }
+    geometry: { x_start: 4.05, x_end: 4.80, r_in_start: 0.45, r_out_start: 0.95, r_in_end: 0.10, r_out_end: 0.60 }
+  - id: nacelle
+    name: Nacelle / fan cowl
+    type: casing
+    geometry: { x_start: -0.80, x_end: 3.00, r_in_start: 1.62, r_out_start: 1.75, r_in_end: 1.32, r_out_end: 1.42 }
+  - id: core_cowl
+    name: Core cowl
+    type: casing
+    geometry: { x_start: 0.95, x_end: 4.05, r_in_start: 0.80, r_out_start: 0.95, r_in_end: 0.98, r_out_end: 1.00 }
+
+# -----------------------------------------------------------------------------
+#  Signals
+#   role:  operating_condition | measured | virtual | health_parameter | auxiliary
+#   source: where the value lives in the N-CMAPSS HDF5 file (<group>_dev/_test, var)
+#   placement: where the physical (or virtual) probe sits, for the twin
+# -----------------------------------------------------------------------------
+signals:
+  # ---- Scenario descriptors / flight data (w) -------------------------------
+  - { symbol: alt,  role: operating_condition, description: Altitude,                       units: ft, source: { group: W, var: alt },  limits: { min: 0, max: 40000 } }
+  - { symbol: Mach, role: operating_condition, description: Flight Mach number,             units: "-", source: { group: W, var: Mach }, limits: { min: 0, max: 0.9 } }
+  - { symbol: TRA,  role: operating_condition, description: Throttle-resolver angle,        units: "%", source: { group: W, var: TRA } }
+  - { symbol: T2,   role: operating_condition, description: Total temperature at fan inlet, units: R,  source: { group: W, var: T2 },
+      placement: { component: inlet, station: "2", x: -0.05, r: 1.58, theta: 30 } }
+
+  # ---- Physical sensors (x_s) ----------------------------------------------
+  - { symbol: Wf,   role: measured, quantity: mass_flow,   description: Fuel flow,                         units: pps,  source: { group: X_s, var: Wf },
+      placement: { component: combustor, station: "30", x: 2.20, r: 0.62, theta: 90, kind: fuel metering valve / flow meter } }
+  - { symbol: Nf,   role: measured, quantity: speed,       description: Physical fan speed,                units: rpm,  source: { group: X_s, var: Nf },
+      placement: { component: lp_shaft, x: -0.05, r: 0.20, theta: 0, kind: magnetic speed pickup (No.1 bearing) } }
+  - { symbol: Nc,   role: measured, quantity: speed,       description: Physical core speed,               units: rpm,  source: { group: X_s, var: Nc },
+      placement: { component: hp_shaft, x: 1.10, r: 0.25, theta: 180, kind: speed pickup (accessory gearbox) } }
+  - { symbol: T24,  role: measured, quantity: temperature, description: Total temperature at LPC outlet,   units: R,    source: { group: X_s, var: T24 },
+      placement: { component: lpc, station: "24", x: 0.95, r: 0.68, theta: 45, kind: thermocouple rake } }
+  - { symbol: T30,  role: measured, quantity: temperature, description: Total temperature at HPC outlet,   units: R,    source: { group: X_s, var: T30 },
+      placement: { component: hpc, station: "30", x: 2.05, r: 0.50, theta: 60, kind: thermocouple } }
+  - { symbol: T48,  role: measured, quantity: temperature, description: Total temperature at HPT outlet (EGT), units: R, source: { group: X_s, var: T48 },
+      placement: { component: hpt, station: "48", x: 2.92, r: 0.66, theta: 30, kind: EGT thermocouple harness } }
+  - { symbol: T50,  role: measured, quantity: temperature, description: Total temperature at LPT outlet,   units: R,    source: { group: X_s, var: T50 },
+      placement: { component: lpt, station: "50", x: 4.05, r: 0.98, theta: 75, kind: thermocouple } }
+  - { symbol: P15,  role: measured, quantity: pressure,    description: Total pressure in bypass duct,     units: psia, source: { group: X_s, var: P15 },
+      placement: { component: bypass_duct, station: "15", x: 1.40, r: 1.45, theta: 120, kind: pitot probe } }
+  - { symbol: P2,   role: measured, quantity: pressure,    description: Total pressure at fan inlet,       units: psia, source: { group: X_s, var: P2 },
+      placement: { component: inlet, station: "2", x: -0.05, r: 1.58, theta: 330, kind: pitot probe } }
+  - { symbol: P21,  role: measured, quantity: pressure,    description: Total pressure at fan outlet,      units: psia, source: { group: X_s, var: P21 },
+      placement: { component: fan, station: "21", x: 0.42, r: 0.80, theta: 150, kind: pitot probe } }
+  - { symbol: P24,  role: measured, quantity: pressure,    description: Total pressure at LPC outlet,      units: psia, source: { group: X_s, var: P24 },
+      placement: { component: lpc, station: "24", x: 0.95, r: 0.68, theta: 315, kind: pitot probe } }
+  - { symbol: Ps30, role: measured, quantity: pressure,    description: Static pressure at HPC outlet,     units: psia, source: { group: X_s, var: Ps30 },
+      placement: { component: hpc, station: "30", x: 2.05, r: 0.50, theta: 300, kind: static wall tap } }
+  - { symbol: P40,  role: measured, quantity: pressure,    description: Total pressure at burner outlet,   units: psia, source: { group: X_s, var: P40 },
+      placement: { component: combustor, station: "40", x: 2.55, r: 0.60, theta: 210, kind: pressure probe } }
+  - { symbol: P50,  role: measured, quantity: pressure,    description: Total pressure at LPT outlet,      units: psia, source: { group: X_s, var: P50 },
+      placement: { component: lpt, station: "50", x: 4.05, r: 0.98, theta: 255, kind: pitot probe } }
+
+  # ---- Virtual sensors (x_v) - model-computed, not on a real engine ------
+  - { symbol: T40,   role: virtual, quantity: temperature, description: Total temperature at burner outlet, units: R,    source: { group: X_v, var: T40 },   placement: { component: combustor, station: "40", x: 2.55, r: 0.48, theta: 0 } }
+  - { symbol: P30,   role: virtual, quantity: pressure,    description: Total pressure at HPC outlet,       units: psia, source: { group: X_v, var: P30 },   placement: { component: hpc, station: "30", x: 2.05, r: 0.42, theta: 0 } }
+  - { symbol: P45,   role: virtual, quantity: pressure,    description: Total pressure at HPT outlet,       units: psia, source: { group: X_v, var: P45 },   placement: { component: hpt, station: "45", x: 2.88, r: 0.50, theta: 0 } }
+  - { symbol: W21,   role: virtual, quantity: mass_flow,   description: Fan flow,                           units: pps,  source: { group: X_v, var: W21 },   placement: { component: fan, station: "21", x: 0.42, r: 1.20, theta: 0 } }
+  - { symbol: W22,   role: virtual, quantity: mass_flow,   description: Flow out of LPC,                    units: lbm/s, source: { group: X_v, var: W22 },  placement: { component: lpc, station: "24", x: 0.95, r: 0.55, theta: 0 } }
+  - { symbol: W25,   role: virtual, quantity: mass_flow,   description: Flow into HPC,                      units: lbm/s, source: { group: X_v, var: W25 },  placement: { component: hpc, station: "25", x: 1.05, r: 0.45, theta: 0 } }
+  - { symbol: W31,   role: virtual, quantity: mass_flow,   description: HPT coolant bleed 1,                units: lbm/s, source: { group: X_v, var: W31 },  placement: { component: hpc, x: 1.90, r: 0.52, theta: 0 } }
+  - { symbol: W32,   role: virtual, quantity: mass_flow,   description: HPT coolant bleed 2,                units: lbm/s, source: { group: X_v, var: W32 },  placement: { component: hpc, x: 1.95, r: 0.52, theta: 0 } }
+  - { symbol: W48,   role: virtual, quantity: mass_flow,   description: Flow out of HPT,                    units: lbm/s, source: { group: X_v, var: W48 },  placement: { component: hpt, station: "48", x: 2.92, r: 0.52, theta: 0 } }
+  - { symbol: W50,   role: virtual, quantity: mass_flow,   description: Flow out of LPT,                    units: lbm/s, source: { group: X_v, var: W50 },  placement: { component: lpt, station: "50", x: 4.05, r: 0.70, theta: 0 } }
+  - { symbol: SmFan, role: virtual, quantity: stall_margin, description: Fan stall margin,                  units: "-",  source: { group: X_v, var: SmFan }, placement: { component: fan, x: 0.22, r: 1.00, theta: 0 } }
+  - { symbol: SmLPC, role: virtual, quantity: stall_margin, description: LPC stall margin,                  units: "-",  source: { group: X_v, var: SmLPC }, placement: { component: lpc, x: 0.70, r: 0.60, theta: 0 } }
+  - { symbol: SmHPC, role: virtual, quantity: stall_margin, description: HPC stall margin,                  units: "-",  source: { group: X_v, var: SmHPC }, placement: { component: hpc, x: 1.55, r: 0.47, theta: 0 } }
+  - { symbol: phi,   role: virtual, quantity: ratio,       description: Ratio of fuel flow to Ps30,         units: pps/psi, source: { group: X_v, var: phi }, placement: { component: combustor, x: 2.30, r: 0.47, theta: 0 } }
+
+  # ---- Model health parameters (theta) - ground-truth degradation ---------
+  - { symbol: fan_eff_mod,  role: health_parameter, component: fan, description: Fan efficiency modifier, units: "-", source: { group: T, var: fan_eff_mod } }
+  - { symbol: fan_flow_mod, role: health_parameter, component: fan, description: Fan flow modifier,       units: "-", source: { group: T, var: fan_flow_mod } }
+  - { symbol: LPC_eff_mod,  role: health_parameter, component: lpc, description: LPC efficiency modifier, units: "-", source: { group: T, var: LPC_eff_mod } }
+  - { symbol: LPC_flow_mod, role: health_parameter, component: lpc, description: LPC flow modifier,       units: "-", source: { group: T, var: LPC_flow_mod } }
+  - { symbol: HPC_eff_mod,  role: health_parameter, component: hpc, description: HPC efficiency modifier, units: "-", source: { group: T, var: HPC_eff_mod } }
+  - { symbol: HPC_flow_mod, role: health_parameter, component: hpc, description: HPC flow modifier,       units: "-", source: { group: T, var: HPC_flow_mod } }
+  - { symbol: HPT_eff_mod,  role: health_parameter, component: hpt, description: HPT efficiency modifier, units: "-", source: { group: T, var: HPT_eff_mod } }
+  - { symbol: HPT_flow_mod, role: health_parameter, component: hpt, description: HPT flow modifier,       units: "-", source: { group: T, var: HPT_flow_mod } }
+  - { symbol: LPT_eff_mod,  role: health_parameter, component: lpt, description: LPT efficiency modifier, units: "-", source: { group: T, var: LPT_eff_mod } }
+  - { symbol: LPT_flow_mod, role: health_parameter, component: lpt, description: LPT flow modifier,       units: "-", source: { group: T, var: LPT_flow_mod } }
+
+  # ---- Auxiliary (A) --------------------------------------------------------
+  - { symbol: unit,  role: auxiliary, description: Engine unit number,                         units: "-", source: { group: A, var: unit } }
+  - { symbol: cycle, role: auxiliary, description: Flight cycle number,                        units: "-", source: { group: A, var: cycle } }
+  - { symbol: Fc,    role: auxiliary, description: "Flight class (1: 1-3 h, 2: 3-5 h, 3: 5-7 h)", units: "-", source: { group: A, var: Fc } }
+  - { symbol: hs,    role: auxiliary, description: "Health state (1 = normal degradation, 0 = abnormal)", units: "-", source: { group: A, var: hs } }
+
+  # ---- Label ---------------------------------------------------------------
+  - { symbol: RUL, role: target, description: Remaining useful life, units: cycles, source: { group: Y, var: RUL } }
+
+# -----------------------------------------------------------------------------
+#  Operating regimes
+# -----------------------------------------------------------------------------
+flight_classes:
+  - { id: 1, name: Short haul,  duration_h: [1, 3] }
+  - { id: 2, name: Medium haul, duration_h: [3, 5] }
+  - { id: 3, name: Long haul,   duration_h: [5, 7] }
+
+flight_phases:
+  note: Recordings cover alt > 10,000 ft only.
+  phases: [climb, cruise, descent]
+
+# -----------------------------------------------------------------------------
+#  Failure modes (DS02)
+# -----------------------------------------------------------------------------
+failure_modes:
+  - id: FM1
+    name: HPT efficiency degradation
+    affected_components: [hpt]
+    health_parameters: [HPT_eff_mod]
+    units: [2, 5, 10]
+    expected_symptoms: [T48 up, T50 up, Wf up, Nc down at fixed thrust]
+  - id: FM2
+    name: HPT efficiency + LPT efficiency & flow degradation
+    affected_components: [hpt, lpt]
+    health_parameters: [HPT_eff_mod, LPT_eff_mod, LPT_flow_mod]
+    units: [11, 14, 15, 16, 18, 20]
+    expected_symptoms: [T48 up, T50 up, Nf down, P50 shift, Wf up]
+
+degradation_model: >
+    Initial engine-to-engine variability (~10% of health index) followed by a
+    linear "normal" degradation and, after a smooth transition at t_s, a
+    steeper exponential "abnormal" degradation until end of life (t_EOL).
+
+# -----------------------------------------------------------------------------
+#  Prognostics specification
+# -----------------------------------------------------------------------------
+prognostics:
+  target: RUL
+  time_unit: flight cycles
+  definition: RUL(t) = t_EOL - t ; one cycle = one flight
+  inputs: { operating_conditions: [alt, Mach, TRA, T2], sensors: [Wf, Nf, Nc, T24, T30, T48, T50, P15, P2, P21, P24, Ps30, P40, P50] }
+  forbidden_inputs: [health_parameter, virtual, hs]   # not available on a real engine
+  metrics:
+    - { id: rmse, name: Root mean square error }
+    - { id: nasa_score, name: NASA asymmetric score, alpha_under: 0.0769230769, alpha_over: 0.1 }
+  health_index:
+    definition: 1 at fleet-best start of life, 0 at end of life
